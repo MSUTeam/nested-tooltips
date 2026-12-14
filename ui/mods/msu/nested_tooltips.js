@@ -6,6 +6,7 @@ MSU.NestedTooltip = {
 	KeyImgMap : {},
 	TextStyle: "",
 	IconPlaceholderImg : "mods/mod_nested_tooltips/mod_nested_tooltips_placeholder.png",
+	TooltipCreatedCallbacks : [], // Functions called with the stack entry (msu-nested data) of every newly created tooltip, after it is shown
 	TooltipStack : {
 	    stack : [],
 	    passThroughData : {},
@@ -476,6 +477,10 @@ MSU.NestedTooltip = {
 		this.TooltipStack.setPassThroughData(_tooltipParams, true);
 		$('body').append(tooltipContainer);
 		this.positionTooltip(tooltipContainer, _backendData, _sourceContainer);
+
+		// Let extensions react to the new tooltip, e.g. to add companion windows
+		for (var i = 0; i < this.TooltipCreatedCallbacks.length; ++i)
+			this.TooltipCreatedCallbacks[i](msuNestedData);
 	},
 	// The Squirrel tooltip has OnShowCallback/OnHideCallback (marker added by onQueryMSUTooltipData)
 	hasShowHideCallbacks : function (_backendData)
