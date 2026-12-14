@@ -202,8 +202,10 @@ MSU.NestedTooltip = {
         	    $element.hide();
         	    return;
         	}
-    		$(".msu-nested-tooltip").not($element).addClass("msu-nested-tooltip-not-hovered");
-    		$element.removeClass("msu-nested-tooltip-not-hovered");
+			// The main window and its companions belong together, so none of them dims the others
+			var group = MSU.NestedTooltip.getTooltipContainers(data);
+			$(".msu-nested-tooltip").not(group).addClass("msu-nested-tooltip-not-hovered");
+			group.removeClass("msu-nested-tooltip-not-hovered");
         },
 
         onTooltipLeave : function(event)
@@ -340,6 +342,32 @@ MSU.NestedTooltip = {
 			this.container.trigger('mouseleave.msu-tooltip');
 		}
 	},
+
+	// The main window and all companion windows of a stack entry, as one jQuery set
+	getTooltipContainers : function(_nestedData)
+	{
+		var ret = _nestedData.tooltipContainer;
+		_nestedData.companions.forEach(function(_companion) {
+			ret = ret.add(_companion.tooltipContainer);
+		});
+		return ret;
+	},
+
+	// Determine whether the mouse is over any visible window of the entry (main or companion), so that updateStack keeps it open
+	isAnyTooltipContainerHovered : function(_nestedData)
+	{
+		var ret = false;
+		this.getTooltipContainers(_nestedData).each(function() {
+			var container = $(this);
+			if (container.is(":visible") && MSU.NestedTooltip.Events.isActuallyHovered(container))
+			{
+				ret = true;
+				return false;
+			}
+		});
+		return ret;
+	},
+
 	updateStack : function ()
 	{
 		// descends the stack and removes tooltips until it finds one that should remain:
@@ -353,9 +381,7 @@ MSU.NestedTooltip = {
 			                nestedData.sourceContainer.is(":visible") &&
 			                this.Events.isActuallyHovered(nestedData.sourceContainer);
 
-			var tooltipValid =
-			                 nestedData.tooltipContainer.is(":visible") &&
-			                 (this.Events.isActuallyHovered(nestedData.tooltipContainer));
+			var tooltipValid = this.isAnyTooltipContainerHovered(nestedData);
 
 			if (sourceValid || tooltipValid) {
 			    return;
@@ -365,6 +391,7 @@ MSU.NestedTooltip = {
 	},
 
 	cleanupTooltip : function(nestedData) {
+	    MSU.NestedTooltip.Companions.removeAll(nestedData);
 	    this.cleanTooltipContainer(nestedData.tooltipContainer);
 	    this.cleanSourceContainer(nestedData.sourceContainer);
 	    if (nestedData.notifyShowHide)
@@ -421,12 +448,15 @@ MSU.NestedTooltip = {
 		var cloned_tooltipParams = JSON.parse(JSON.stringify(tooltipParams));
 
 		// check if this is within the same chain of nested tooltips, or if we need to clear the stack and start a new chain
-		while (!this.TooltipStack.isEmpty() && this.TooltipStack.peek().tooltipContainer.find(_sourceContainer).length === 0) {
+		while (!this.TooltipStack.isEmpty() && this.getTooltipContainers(this.TooltipStack.peek()).find(_sourceContainer).length === 0) {
 			this.TooltipStack.pop();
 		}
 
 		// If we already have tooltips in the stack, we want to fetch the one from the first tooltip that will have received the entityId from the vanilla function
 		if (!this.TooltipStack.isEmpty()) {
+			// Links in a companion window need that window's own parameters
+			cloned_tooltipParams = MSU.NestedTooltip.Companions.mergeParamsForSource(this.TooltipStack.peek(), _sourceContainer, cloned_tooltipParams);
+
 			cloned_tooltipParams = this.TooltipStack.mergePassThroughData(cloned_tooltipParams);
 		}
 		Screens.TooltipScreen.mTooltipModule.notifyBackendQueryTooltipData(cloned_tooltipParams, function (_backendData)
@@ -462,6 +492,7 @@ MSU.NestedTooltip = {
 			tooltipParams : _tooltipParams,
 			isLocked : false,
 			notifyShowHide : this.hasShowHideCallbacks(_backendData),
+			companions : [], // Extra windows shown with this tooltip, see MSU.NestedTooltip.Companions: [{ tooltipContainer, tooltipParams }]
 		};
 		_sourceContainer.data("msu-nested", msuNestedData);
 		tooltipContainer.data("msu-nested", msuNestedData);
@@ -580,6 +611,7 @@ MSU.NestedTooltip = {
 					return;
 				}
 				data.isLocked = true;
+				MSU.NestedTooltip.Companions.showLocked(data);
 	        }
 	   });
 	},
