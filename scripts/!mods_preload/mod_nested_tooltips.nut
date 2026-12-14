@@ -61,5 +61,6 @@
 	populateObjectsByFilename("scripts/items", ::MSU.NestedTooltips.ItemObjectsByFilename);
 
 	::Hooks.registerJS("ui/mods/msu/nested_tooltips.js");
+	::Hooks.registerJS("ui/mods/msu/nested_tooltips_companions.js");
 	::Hooks.registerCSS("ui/mods/msu/css/nested_tooltips.css");
 });
