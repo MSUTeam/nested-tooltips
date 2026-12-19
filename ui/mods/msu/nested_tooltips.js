@@ -199,7 +199,7 @@ MSU.NestedTooltip = {
         	var $element = $(event.currentTarget);
         	var data = $element.data("msu-nested");
         	if (!data || !data.isLocked) {
-        	    $element.hide();
+        	    (data ? MSU.NestedTooltip.getTooltipContainers(data) : $element).hide();
         	    return;
         	}
 			// The main window and its companions belong together, so none of them dims the others
