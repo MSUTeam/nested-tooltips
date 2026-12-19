@@ -47,6 +47,7 @@ MSU.NestedTooltip.Companions = {
 
 		var container = MSU.NestedTooltip.getTooltipFromData(_backendData, _tooltipParams.contentType);
 		container.data("msu-nested", _nestedData);
+		var lastContainer = MSU.NestedTooltip.getTooltipContainers(_nestedData).last(); // before the new window is added to the entry
 		_nestedData.companions.push({ tooltipContainer : container, tooltipParams : _tooltipParams });
 
 		// Static, without the lock timer; shows the lock icon once the entry is locked (see showLocked)
@@ -54,7 +55,10 @@ MSU.NestedTooltip.Companions = {
 		if (_nestedData.isLocked)
 			this.showLocked(_nestedData);
 
-		$('body').append(container);
+		// Directly after the entry's other windows, so that tooltips nested on top of the entry stay above it
+		lastContainer.after(container);
+		if (_nestedData.tooltipContainer.hasClass("msu-nested-tooltip-not-hovered"))
+			container.addClass("msu-nested-tooltip-not-hovered");
 		this.position(_nestedData, container);
 		container.velocity({ opacity: 0.99 }, { duration: Screens.TooltipScreen.mTooltipModule.mFadeInTime }); // Anti Alias Fix, like vanilla
 		return container;
