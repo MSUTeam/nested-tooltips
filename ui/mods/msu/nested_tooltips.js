@@ -41,9 +41,9 @@ MSU.NestedTooltip = {
 	        var entry = this.stack.pop();
 	        MSU.NestedTooltip.cleanupTooltip(entry);
 
-	        if (this.isEmpty()) {
-	            this.setPassThroughData({}, true);
-	        }
+	        // Restore the data of the new top entry, so a closed tooltip's data (e.g. from a companion's link) doesn't reach other links
+	        this.setPassThroughData(this.isEmpty() ? {} : this.peek().tooltipParams, true);
+
 	        return entry;
 	    },
 
