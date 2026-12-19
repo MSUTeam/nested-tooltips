@@ -76,6 +76,8 @@ MSU.NestedTooltip.Companions = {
 		if (left < 0)
 			left = mainOffset.left + main.outerWidth();
 
+		left = Math.max(0, Math.min(left, wnd.width() - _companion.outerWidth()));
+
 		var top = Math.max(0, Math.min(mainOffset.top, wnd.height() - _companion.outerHeight()));
 
 		_companion.css({ left: left, top: top });
