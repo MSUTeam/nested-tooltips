@@ -42,10 +42,11 @@ MSU.NestedTooltip.Companions = {
 	// Returns the window, or null if the entry is no longer on the stack (e.g. closed while the data was queried).
 	add : function(_nestedData, _backendData, _tooltipParams)
 	{
-		if (MSU.NestedTooltip.TooltipStack.getStack().indexOf(_nestedData) === -1)
+		if (!_backendData || _backendData.length === 0 || MSU.NestedTooltip.TooltipStack.getStack().indexOf(_nestedData) === -1)
 			return null;
 
-		var container = MSU.NestedTooltip.getTooltipFromData(_backendData, _tooltipParams.contentType);
+		_tooltipParams = _tooltipParams || {};
+		var container = MSU.NestedTooltip.getTooltipFromData(_backendData, _backendData[0].contentType || _tooltipParams.contentType);
 		container.data("msu-nested", _nestedData);
 		var lastContainer = MSU.NestedTooltip.getTooltipContainers(_nestedData).last(); // before the new window is added to the entry
 		_nestedData.companions.push({ tooltipContainer : container, tooltipParams : _tooltipParams });
