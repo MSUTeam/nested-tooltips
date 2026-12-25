@@ -2,8 +2,7 @@
 	ID = "mod_nested_tooltips",
 	Name = "Nested Tooltips Framework",
 	Version = "0.5.6",
-	DummyPlayerRosterID = ::toHash("NestedTooltipsRoster"),
-	GitHubURL = "https://github.com/MSUTeam/nested-tooltips"
+	DummyPlayerRosterID = ::toHash("NestedTooltipsRoster")
 }
 
 ::NestedTooltips.MH <- ::Hooks.register(::NestedTooltips.ID, ::NestedTooltips.Version, ::NestedTooltips.Name);
@@ -12,7 +11,7 @@
 ::NestedTooltips.MH.queue(">mod_msu", function() {
 	::NestedTooltips.Mod <- ::MSU.Class.Mod(::NestedTooltips.ID, ::NestedTooltips.Version, ::NestedTooltips.Name);
 
-	::NestedTooltips.Mod.Registry.addModSource(::MSU.System.Registry.ModSourceDomain.GitHub, ::NestedTooltips.GitHubURL);
+	::NestedTooltips.Mod.Registry.addModSource(::MSU.System.Registry.ModSourceDomain.GitHub, "https://github.com/MSUTeam/nested-tooltips");
 	::NestedTooltips.Mod.Registry.setUpdateSource(::MSU.System.Registry.ModSourceDomain.GitHub);
 
 	::NestedTooltips.Mod.Debug.enable();
