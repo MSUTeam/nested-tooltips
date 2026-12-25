@@ -1,7 +1,7 @@
 ::NestedTooltips <- {
 	ID = "mod_nested_tooltips",
 	Name = "Nested Tooltips Framework",
-	Version = "0.5.6",
+	Version = "0.5.7",
 	DummyPlayerRosterID = ::toHash("NestedTooltipsRoster")
 }
 
