@@ -1,0 +1,76 @@
+# Builds the mod with BBBuilder, which fails on Squirrel syntax errors.
+# Can be copied unchanged to other mod repos, together with draft-release.yml.
+name: Compile Check
+
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call: # used by draft-release.yml
+    inputs:
+      tag:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
+          path: mod
+          persist-credentials: false
+
+      - name: Set up BBBuilder
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo TaroEld/BBbuilder --pattern '*.zip' --output bbbuilder.zip
+          Expand-Archive bbbuilder.zip bbbuilder
+          # BBBuilder copies the zip to the game's data folder, so it needs one
+          New-Item -ItemType Directory data | Out-Null
+          @{
+            GamePath = "$PWD\data"; ModPath = "$PWD"; FoldersArray = @()
+            MoveZip = $false; UseSteam = $false; Verbose = $false; SetPath = $false; LogTime = $false
+          } | ConvertTo-Json | Set-Content bbbuilder/tools/config.json
+
+      - name: Build
+        shell: pwsh
+        env:
+          DOTNET_ROLL_FORWARD: Major # BBBuilder targets .NET 7
+          TAG: ${{ inputs.tag }}
+          MOD_NAME: ${{ vars.MOD_NAME }} # optional, overrides the detected mod ID
+        run: |
+          $zipName = 'mod'
+          if ($env:TAG) {
+            $files = Get-ChildItem 'mod/scripts/!mods_preload', 'mod/scripts/config' -Recurse -Filter *.nut -ErrorAction Ignore
+            function Find-Value($pattern) {
+              $files | Select-String $pattern | ForEach-Object { $_.Matches[0].Groups[1].Value } | Sort-Object -Unique
+            }
+            $id = $env:MOD_NAME
+            if (-not $id) {
+              $ids = @(Find-Value '^\s*ID\s*=\s*"(mod_\w+)"')
+              if ($ids.Count -ne 1) { throw "Expected one mod ID but found $($ids.Count) ($ids). Set the repository variable MOD_NAME." }
+              $id = $ids[0]
+            }
+            $zipName = "$id-$env:TAG"
+            $versions = @(Find-Value '^\s*Version\s*=\s*"([^"]+)"')
+            if ($versions -and $versions -notcontains ($env:TAG -replace '^v')) {
+              Write-Host "::warning::The tag is $env:TAG but the mod's Version is $($versions -join ', ')."
+            }
+          }
+          # Keep .claude, .agents and other dot folders out of the zip, and the tests
+          $exclude = @(Get-ChildItem mod -Directory -Force | Where-Object Name -like '.*' | ForEach-Object Name) + 'tests'
+          ./bbbuilder/BBBuilder.exe build "$PWD\mod" -zipname $zipName -excludedfolders ($exclude -join ',')
+
+      - if: inputs.tag
+        uses: actions/upload-artifact@v7
+        with:
+          name: mod-zip
+          path: mod/*-${{ inputs.tag }}.zip
+          if-no-files-found: error
+          retention-days: 1

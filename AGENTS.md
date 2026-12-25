@@ -54,6 +54,13 @@ Last review: 2026-11-05, `development` at a732552 (v0.5.4). Fixes are on branch 
 - Left/right click closing, dimming of non-hovered tooltips, world event screen titles, the perk unlock popup.
 - Skill tooltips from bagged items (NPC and player), Reforged concept links with `$ $`, Reforged tile item icons (`Obj+` image links), a Reforged overlay label next to a locked tile tooltip.
 
+## Releasing
+1. Bump `Version` in `scripts/!mods_preload/mod_nested_tooltips.nut`, commit, tag the commit with the version and push both.
+2. On GitHub, run Actions > Draft Release. It builds the latest version tag (or the one entered) and creates a draft release with the zip and the commit titles. It refuses if a release or draft for the tag exists.
+3. Edit the notes and publish the draft.
+
+`.github/workflows/compile-check.yml` builds every PR and is also the build step of `draft-release.yml`. Both files work unchanged in other mod repos: copy them together to the default branch. The zip is named after the `ID = "mod_..."` in `scripts/!mods_preload` or `scripts/config`; set the repository variable `MOD_NAME` if there isn't exactly one, or for another name. Top-level dot folders and `tests` stay out of the zip.
+
 ## Open items
 - Escaping: `getTooltipLinkHTML`/`getTooltipImageHTML` don't escape `"`/`&` in attributes; `parseTooltip` doesn't escape `"`, `\` or newlines before `compilestring`; `Tooltip+<...>` can't contain `[`/`]`.
 - `Debug.enable()` is on in the release preload.

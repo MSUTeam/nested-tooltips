@@ -1,0 +1,101 @@
+# Builds the latest version tag and creates a draft release with the zip and the commit titles.
+# Can be copied unchanged to other mod repos, together with compile-check.yml.
+name: Draft Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag to release (empty = latest version tag)
+        required: false
+
+permissions: {}
+
+concurrency: draft-release # two runs at once could both create a draft
+
+jobs:
+  find-tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # drafts are only visible with write access
+    outputs:
+      tag: ${{ steps.find.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: find
+        name: Find tag
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          $versions = @(git -c versionsort.suffix=- tag --sort=-version:refname) -match '^v?\d+(\.\d+)+(-[\w.]+)?$'
+          $tag = $env:TAG ? $env:TAG : $versions[0]
+          if (-not $tag) { throw 'No version tag found.' }
+          if ($versions -notcontains $tag) { throw "$tag is not an existing version tag." }
+          $released = gh api "repos/$env:GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name'
+          if ($LASTEXITCODE) { throw 'Could not list the releases.' }
+          if ($released -contains $tag) { throw "A release or draft for $tag already exists. Delete it first to rebuild it." }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+
+  build:
+    needs: find-tag
+    permissions:
+      contents: read
+    uses: ./.github/workflows/compile-check.yml
+    with:
+      tag: ${{ needs.find-tag.outputs.tag }}
+
+  release:
+    needs: [find-tag, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: mod-zip
+          path: zip
+      - name: Create draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.find-tag.outputs.tag }}
+        run: |
+          $tag = $env:TAG
+          $repo = $env:GITHUB_REPOSITORY
+          $isPrerelease = $tag -match '-'
+
+          # A stable release lists everything since the previous stable one
+          # (written as --x=y because pwsh on Linux expands a separate *-* to matching file names)
+          $filter = @('--match=[0-9]*', '--match=v[0-9]*')
+          if (-not $isPrerelease) { $filter += '--exclude=*-*' }
+          $previous = git describe --tags --abbrev=0 @filter "refs/tags/$tag^" 2>$null
+
+          $notes = 'Initial release.'
+          if ($previous) {
+            $sections = [ordered]@{ FEATURES = @(); FIXES = @(); OTHER = @() }
+            foreach ($sha in git rev-list --no-merges --reverse "refs/tags/$previous..refs/tags/$tag") {
+              # First line only: %s would append the body if no blank line follows the title
+              $title = @(git log -1 --format=%B $sha)[0].Trim()
+              if ($title -match '^(chore|docs|style|ci|test)(\(.+?\))?!?:') { continue }
+              if ($title -notmatch '\(#\d+\)$') {
+                $pr = gh api "repos/$repo/commits/$sha/pulls" --jq '[.[] | select(.merged_at and .base.repo.full_name == env.GITHUB_REPOSITORY)][0].number // empty'
+                $title += ($LASTEXITCODE -eq 0 -and $pr) ? " (#$pr)" : " [$sha]" # GitHub shortens and links the SHA
+              }
+              $section = switch -Regex ($title) { '^feat\b' { 'FEATURES' } '^fix\b' { 'FIXES' } default { 'OTHER' } }
+              $sections[$section] += "- $title"
+            }
+            $notes = ($sections.GetEnumerator() | Where-Object Value | ForEach-Object { "## $($_.Key)`n$($_.Value -join "`n")" }) -join "`n`n"
+          }
+          Set-Content notes.md $notes
+
+          $options = @('--draft', '--verify-tag', '--title', $tag, '--notes-file', 'notes.md')
+          if ($isPrerelease) { $options += '--prerelease' }
+          gh release create $tag (Get-Item zip/*.zip).FullName @options
